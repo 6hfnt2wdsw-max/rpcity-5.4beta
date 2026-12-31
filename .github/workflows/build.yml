@@ -1,11 +1,11 @@
 name: Build RP City
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
       - master
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,25 +18,34 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Give Gradle permission
-        run: chmod +x ./gradlew
+      - name: Find Gradle project
+        run: |
+          echo "Repository files:"
+          ls -la
+          find . -maxdepth 4 \( -name gradlew -o -name build.gradle -o -name build.gradle.kts \)
 
       - name: Build RP City
-        run: ./gradlew build --no-daemon
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew build --no-daemon
+          elif [ -f ./gradlew.bat ]; then
+            gradle build --no-daemon
+          else
+            echo "Gradle wrapper not found. Checking project..."
+            gradle build --no-daemon
+          fi
 
       - name: Upload mod
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: RPCity-Build
-          path: build/libs/*.jar
+          path: '**/build/libs/*.jar'
           if-no-files-found: error
