@@ -3,20 +3,29 @@ name: Build RP City
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 permissions:
   contents: read
 
+env:
+  MOD_ZIP: RPCity-PreRelease-8_5_1.zip   # какой архив собирать
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Download repository
         uses: actions/checkout@v4
+
+      - name: Unpack mod sources
+        run: |
+          if [ ! -f "$MOD_ZIP" ]; then
+            echo "::error::$MOD_ZIP not found in repository"
+            ls -1 *.zip
+            exit 1
+          fi
+          unzip -q "$MOD_ZIP" -d "$RUNNER_TEMP/mod"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -24,28 +33,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Find Gradle project
-        run: |
-          echo "Repository files:"
-          ls -la
-          find . -maxdepth 4 \( -name gradlew -o -name build.gradle -o -name build.gradle.kts \)
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
 
       - name: Build RP City
-        run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew build --no-daemon
-          elif [ -f ./gradlew.bat ]; then
-            gradle build --no-daemon
-          else
-            echo "Gradle wrapper not found. Checking project..."
-            gradle build --no-daemon
-          fi
+        run: gradle -p "$RUNNER_TEMP/mod" build --no-daemon --stacktrace
 
       - name: Upload mod
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: RPCity-Build
-          path: '**/build/libs/*.jar'
+          path: ${{ runner.temp }}/mod/build/libs/*.jar
           if-no-files-found: error
